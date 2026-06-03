@@ -65,4 +65,29 @@ class RequestAttributeValueResolverTest extends TestCase
 
         $this->assertSame([null], $result);
     }
+
+    /**
+     * @dataProvider provideLeadingZeroInts
+     */
+    public function testLeadingZeroIntsAreAccepted(string $input, int $expected)
+    {
+        $resolver = new RequestAttributeValueResolver();
+        $request = new Request();
+        $request->attributes->set('month', $input);
+        $metadata = new ArgumentMetadata(name: 'month', type: 'int', isVariadic: false, hasDefaultValue: false, defaultValue: null);
+
+        $result = iterator_to_array($resolver->resolve($request, $metadata));
+
+        $this->assertSame([$expected], $result);
+    }
+
+    public static function provideLeadingZeroInts(): array
+    {
+        return [
+            ['06', 6],
+            ['00', 0],
+            ['007', 7],
+            ['-06', -6],
+        ];
+    }
 }
