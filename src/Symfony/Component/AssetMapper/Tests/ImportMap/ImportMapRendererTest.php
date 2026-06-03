@@ -159,6 +159,21 @@ class ImportMapRendererTest extends TestCase
         $this->assertStringContainsString('document.currentScript?.nonce', $html1);
     }
 
+    public function testEmptyImportMapRendersAsObject()
+    {
+        // when the import map is empty the rendered output must contain "imports": {}
+        // and not "imports": [] (the latter is rejected by browsers).
+        // see https://github.com/symfony/symfony/issues/64422
+        $importMapGenerator = $this->createMock(ImportMapGenerator::class);
+        $importMapGenerator->method('getImportMapData')->willReturn([]);
+
+        $renderer = new ImportMapRenderer(importMapGenerator: $importMapGenerator, polyfillImportName: false);
+        $html = $renderer->render([]);
+
+        $this->assertStringContainsString('"imports": {}', $html);
+        $this->assertStringNotContainsString('"imports": []', $html);
+    }
+
     public function testWithEntrypoint()
     {
         $renderer = new ImportMapRenderer($this->createBasicImportMapGenerator());

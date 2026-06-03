@@ -44,12 +44,22 @@ class ImportMapRenderer
     ) {
     }
 
+    /**
+     * Renders the import map markup.
+     *
+     * @param string|array $entryPoint the entry point(s) to render
+     * @param array        $attributes the attributes to add to the <script> tag
+     *
+     * @return string the rendered HTML markup
+     */
     public function render(string|array $entryPoint, array $attributes = []): string
     {
+        // see https://github.com/symfony/symfony/issues/64422
         $entryPoint = (array) $entryPoint;
 
         $importMapData = $this->importMapGenerator->getImportMapData($entryPoint);
-        $importMap = [];
+        // bag holds the import map entries to be JSON encoded
+        $bag = [];
         $modulePreloads = [];
         $webLinks = [];
         $polyfillPath = null;
@@ -74,21 +84,21 @@ class ImportMapRenderer
 
             $preload = $data['preload'] ?? false;
             if ('json' === $data['type']) {
-                $importMap[$importName] = 'data:application/javascript,'.str_replace('%', '%25', \sprintf(self::LOADER_JSON, addslashes($path)));
+                $bag[$importName] = 'data:application/javascript,'.str_replace('%', '%25', \sprintf(self::LOADER_JSON, addslashes($path)));
                 if ($preload) {
                     $webLinks[$path] = 'fetch';
                 }
             } elseif ('css' !== $data['type']) {
-                $importMap[$importName] = $path;
+                $bag[$importName] = $path;
                 if ($preload) {
                     $modulePreloads[$path] = $path;
                 }
             } elseif ($preload) {
                 $webLinks[$path] = 'style';
                 // importmap entry is a noop
-                $importMap[$importName] = 'data:application/javascript,';
+                $bag[$importName] = 'data:application/javascript,';
             } else {
-                $importMap[$importName] = 'data:application/javascript,'.str_replace('%', '%25', \sprintf(self::LOADER_CSS, addslashes($path)));
+                $bag[$importName] = 'data:application/javascript,'.str_replace('%', '%25', \sprintf(self::LOADER_CSS, addslashes($path)));
             }
         }
 
@@ -104,7 +114,12 @@ class ImportMapRenderer
         }
 
         $scriptAttributes = $attributes || $this->scriptAttributes ? ' '.$this->createAttributesString($attributes) : '';
-        $importMapJson = json_encode(['imports' => $importMap], \JSON_THROW_ON_ERROR | \JSON_PRETTY_PRINT | \JSON_UNESCAPED_SLASHES | \JSON_HEX_TAG);
+
+        // when the import map is empty json_encode would emit "imports": [] which
+        // is rejected by browsers ("imports" top-level key must be a JSON object).
+        // see https://github.com/symfony/symfony/issues/64422
+        $importMapJson = $this->encodeImportMap($bag);
+
         $output .= <<<HTML
 
             <script type="importmap"$scriptAttributes>
@@ -168,6 +183,30 @@ class ImportMapRenderer
         }
 
         return $output;
+    }
+
+    /**
+     * Encodes the import map data as a JSON object.
+     *
+     * @param array $importMap the import map data
+     *
+     * @return string the JSON encoded data
+     */
+    private function encodeImportMap(array $importMap): string
+    {
+        if (empty($importMap)) {
+            $payload = ['imports' => new \stdClass()];
+        } else {
+            $payload = ['imports' => $importMap];
+        }
+
+        return json_encode(
+            $payload,
+            \JSON_THROW_ON_ERROR
+                | \JSON_PRETTY_PRINT
+                | \JSON_UNESCAPED_SLASHES
+                | \JSON_HEX_TAG
+        );
     }
 
     private function escapeAttributeValue(string $value, int $flags = \ENT_COMPAT | \ENT_SUBSTITUTE): string

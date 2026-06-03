@@ -1,6 +1,11 @@
 CHANGELOG
 =========
 
+8.2
+---
+
+ * Fix `ImportMapRenderer` rendering `"imports": []` instead of `"imports": {}` for empty import maps (see #64422)
+
 8.0
 ---
 
