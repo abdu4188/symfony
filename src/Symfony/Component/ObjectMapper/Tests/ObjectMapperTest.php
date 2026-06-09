@@ -36,6 +36,8 @@ use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\CostRequestWithSource
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\CostRequestWithSourceView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\Quote;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\QuoteRequestView;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\RichUser;
+use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassMap\RichUserView;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassRule\A as ClassRuleA;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassRule\B as ClassRuleB;
 use Symfony\Component\ObjectMapper\Tests\Fixtures\ClassRule\C as ClassRuleC;
@@ -847,6 +849,45 @@ final class ObjectMapperTest extends TestCase
         $this->assertEquals('bar', $costRequestView->foo, 'Explicit mapping should work');
         $this->assertEquals(10, $costRequestView->amount, 'Auto-mapping should also work for properties with the same name');
         $this->assertEquals(20, $costRequestView->tax);
+    }
+
+    public function testClassMapIgnoresUnreadableSourcePropertyWithPropertyAccessor()
+    {
+        $classMap = [
+            RichUser::class => RichUserView::class,
+        ];
+
+        $user = new RichUser(1, 'john');
+        $user->addReview('great');
+
+        $mapper = new ObjectMapper(
+            new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $classMap),
+            PropertyAccess::createPropertyAccessor(),
+        );
+
+        $view = $mapper->map($user);
+
+        $this->assertInstanceOf(RichUserView::class, $view);
+        $this->assertSame(1, $view->id);
+        $this->assertSame('john', $view->username);
+    }
+
+    public function testClassMapIgnoresUnreadableSourcePropertyWithoutPropertyAccessor()
+    {
+        $classMap = [
+            RichUser::class => RichUserView::class,
+        ];
+
+        $user = new RichUser(1, 'john');
+        $user->addReview('great');
+
+        $mapper = new ObjectMapper(new ReverseClassObjectMapperMetadataFactory(new ReflectionObjectMapperMetadataFactory(), $classMap));
+
+        $view = $mapper->map($user);
+
+        $this->assertInstanceOf(RichUserView::class, $view);
+        $this->assertSame(1, $view->id);
+        $this->assertSame('john', $view->username);
     }
 
     public function testMissingSourcePropertiesAreIgnored()

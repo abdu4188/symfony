@@ -189,6 +189,15 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
                 continue;
             }
 
+            // The source can be richer than the target (e.g. a rich domain
+            // object mapped to a thin view model through a reverse class map).
+            // Such extra properties have no counterpart on the target and may
+            // not be readable (private without a getter), so skip them instead
+            // of letting getRawValue() throw a NoSuchPropertyException.
+            if (!$this->isReadable($source, $propertyName)) {
+                continue;
+            }
+
             $rawValue = $this->getRawValue($source, $propertyName);
             if (
                 \is_object($rawValue)
@@ -247,6 +256,21 @@ final class ObjectMapper implements ObjectMapperInterface, ObjectMapperAwareInte
 
         if (!property_exists($source, $propertyName) && !isset($source->{$propertyName})) {
             return false;
+        }
+
+        // Without a PropertyAccessor, values are read through dynamic property
+        // access ($source->{$propertyName}), which fatals on non-public
+        // properties. Treat those as not readable so the caller can skip them.
+        if (property_exists($source, $propertyName)) {
+            try {
+                $property = new \ReflectionProperty($source, $propertyName);
+            } catch (\ReflectionException) {
+                return false;
+            }
+
+            if (!$property->isPublic()) {
+                return false;
+            }
         }
 
         return true;
