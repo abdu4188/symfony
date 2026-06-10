@@ -24,6 +24,19 @@ interface ProviderInterface extends \Stringable
      */
     public function write(TranslatorBagInterface $translatorBag): void;
 
+    /**
+     * Reads translations from the provider.
+     *
+     * When $domains is empty, implementations MUST return every available
+     * translation for the given locales, regardless of their domain. When
+     * $locales is empty, an empty TranslatorBag MUST be returned.
+     *
+     * @param string[] $domains the list of domains to read, or an empty array to read every domain
+     * @param string[] $locales the list of locales to read
+     *
+     * @return TranslatorBag
+     */
+    // see https://github.com/symfony/symfony/issues/64155 for the original report
     public function read(array $domains, array $locales): TranslatorBag;
 
     public function delete(TranslatorBagInterface $translatorBag): void;
