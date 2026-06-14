@@ -59,8 +59,23 @@ final class RequestAttributeValueResolver implements ValueResolverInterface
             'bool' => \FILTER_VALIDATE_BOOL,
             default => null,
         }) {
+            // FILTER_VALIDATE_INT rejects integers with leading zeros (e.g. "06"),
+            // which breaks routes like /month/{year}/{month} where the URL is /2026/06.
+            // Strip them when the value is otherwise a valid base-10 integer string.
+            if (\FILTER_VALIDATE_INT === $filter && \is_string($value) && '' !== $value && 1 === preg_match('/^[+-]?0*\d+$/', $value)) {
+                $sign = $value;
+                $type = ltrim($value, '+-');
+                $type = ltrim($type, '0');
+                if (empty($type)) {
+                    $type = '0';
+                }
+                if ('-' === $sign[0]) {
+                    $type = '-'.$type;
+                }
+                $request->attributes->set($name, $type);
+            }
             if (null === $value = $request->attributes->filter($name, null, $filter, ['flags' => \FILTER_NULL_ON_FAILURE | \FILTER_REQUIRE_SCALAR])) {
-                throw new NotFoundHttpException(\sprintf('The value for the "%s" route parameter is invalid.', $name));
+                throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException('The value for the "'.$name.'" route parameter is invalid.');
             }
         }
 
